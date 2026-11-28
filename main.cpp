@@ -88,6 +88,7 @@ struct Monument {
     float value;
 
     b2Vec2 position{};
+    float angle{};
     int frames_last_seen{};
     Animation animation{};
 };
@@ -101,19 +102,16 @@ Monument monuments[]{
 
     { MonumentType::SPAWNER, Species::Spider, 2.f },
     { MonumentType::SPAWNER, Species::Deer, 2.f },
-
-    { MonumentType::TSTS, Species::Spider, 10.f },
-    { MonumentType::TSTS, Species::Spider, 20.f },
-    { MonumentType::TSTS, Species::Spider, 30.f },
-    { MonumentType::TSTS, Species::Spider, 3.f },
-    { MonumentType::TSTS, Species::Spider, 3.f },
-    { MonumentType::TSTS, Species::Spider, 3.f },
-
     { MonumentType::SPAWNER, Species::Frog, 2.f },
+
+    { MonumentType::SPEEDUP, Species::Spider, 0.25f },
+    { MonumentType::SPEEDUP, Species::Spider, 10.f },
 
     { MonumentType::SPAWNER, Species::Spider, 3.f },
     { MonumentType::SPAWNER, Species::Deer, 3.f },
     { MonumentType::SPAWNER, Species::Frog, 3.f },
+
+    { MonumentType::TSTS, Species::Spider, 10.f },
 
     { MonumentType::ATTRACTOR, Species::Spider, 1.f },
     { MonumentType::ATTRACTOR, Species::Deer, 1.f },
@@ -129,17 +127,20 @@ Monument monuments[]{
 
     { MonumentType::SWARM, Species::Bird, 1.f },
     { MonumentType::SWARM, Species::Bird, 2.f },
+    { MonumentType::SWARM, Species::Bird, 3.f },
+    { MonumentType::SWARM, Species::Bird, 4.f },
 
     { MonumentType::KILL_SPECIES, Species::Spider, 1.f },
     { MonumentType::KILL_SPECIES, Species::Deer, 1.f },
     { MonumentType::KILL_SPECIES, Species::Frog, 1.f },
 
+    { MonumentType::KILL_SPECIES, Species::Spider, 2.f },
+    { MonumentType::KILL_SPECIES, Species::Deer, 2.f },
+    { MonumentType::KILL_SPECIES, Species::Frog, 2.f },
+
     { MonumentType::KILL_SPECIES, Species::Spider, 3.f },
     { MonumentType::KILL_SPECIES, Species::Deer, 3.f },
     { MonumentType::KILL_SPECIES, Species::Frog, 3.f },
-
-    { MonumentType::SPEEDUP, Species::Spider, 0.25f },
-    { MonumentType::SPEEDUP, Species::Spider, 10.f },
 
     { MonumentType::GROWTH, Species::Spider, 4.f },
     { MonumentType::GROWTH, Species::Spider, 10.f },
@@ -154,6 +155,7 @@ cv::aruco::ArucoDetector detector;
 
 struct DetectedStructure {
     b2Vec2 position;
+    float angle;
     int id;
 };
 
@@ -204,23 +206,29 @@ static int SDLCALL computer_vision_thread(void* ptr) {
         detected_structures.clear();
         for (int i = 0; i < markerIds.size(); i++) {
             cv::Point2f center = (markerCorners[i][0] + markerCorners[i][1] + markerCorners[i][2] + markerCorners[i][3]) / 4.f;
+            cv::Point2f top_left = markerCorners[i][0];
+            cv::Point2f top_right = markerCorners[i][1];
 
             if (apply_perspective) {
-                std::array<cv::Point2f, 1> output = { center };
-                cv::perspectiveTransform(std::array<cv::Point2f, 1>{center}, output, perspective_matrix);
+                std::array<cv::Point2f, 3> output = { center, top_left, top_right };
+                cv::perspectiveTransform(std::array<cv::Point2f, 3>{center, top_left, top_right}, output, perspective_matrix);
                 center = output[0];
                 if (center.x < 0.f || center.x > 1.f || center.y < 0.f || center.y > 1.f) {
                     continue;
                 }
                 center.x *= get_screen_width();
                 center.y *= get_screen_height();
+                top_left = output[1];
+                top_right = output[1];
             }
             else {
                 center.x = (center.x / frame.cols) * get_screen_width();
                 center.y = (center.y / frame.rows) * get_screen_height();
             }
 
-            detected_structures.emplace_back(DetectedStructure{b2Vec2{ center.x, center.y }, markerIds[i]});
+            b2Vec2 direction = b2Normalize(b2Vec2{top_right.x - top_left.x, top_right.y - top_left.y });
+            float angle = std::atan2(direction.y, direction.x);
+            detected_structures.emplace_back(DetectedStructure{b2Vec2{ center.x, center.y }, angle, markerIds[i]});
         }
         detected_strucutures_dirty = true;
         SDL_UnlockMutex(mutex);
@@ -630,6 +638,7 @@ int main() {
             for (int i = 0; i < detected_structures.size(); i++) {
                 monuments[detected_structures[i].id].frames_last_seen = 0;
                 monuments[detected_structures[i].id].position = detected_structures[i].position;
+                monuments[detected_structures[i].id].angle = detected_structures[i].angle;
             }
             detected_strucutures_dirty = false;
         }
@@ -867,7 +876,7 @@ int main() {
             if (is_monument_enabled(i)) {
                 float local_deltatime = deltatime * get_local_speedup(monuments[i].position, false);
                 monuments[i].animation.update(local_deltatime);
-                render_entity(monuments[i].position.x, monuments[i].position.y, 0.f, 53, 53, monuments[i].animation.get_texture());
+                render_entity(monuments[i].position.x, monuments[i].position.y, monuments[i].angle, 53, 53, monuments[i].animation.get_texture());
 
                 if (monuments[i].type == MonumentType::ATTRACTOR) {
                     attractors.emplace_back(Attractor{ AttractorType::ATTRACT, monuments[i].position, 500.f * monuments[i].value, monuments[i].species});
