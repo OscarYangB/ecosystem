@@ -48,8 +48,8 @@ static b2BodyId create_monument(float w, float h) {
 }
 
 static void init_monuments() {
-	for (const b2Vec2& dimension : MONUMENT_DIMENSIONS) {
-		monument_bodies.emplace_back(create_monument(dimension.x, dimension.y));
+	for (int i = 0; i < 36; i++) {
+		monument_bodies.emplace_back(create_monument(MONUMENT_LENGTH, MONUMENT_LENGTH));
 	}
 }
 
@@ -130,5 +130,8 @@ void disable_monument(int id) {
 
 bool is_monument_enabled(int id)
 {
+	if (id >= monument_bodies.size() || !b2Body_IsValid(monument_bodies[id])) {
+		return false;
+	}
 	return b2Body_IsEnabled(monument_bodies[id]);
 }
