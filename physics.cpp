@@ -1,6 +1,7 @@
 #include <vector>
 #include "physics.h"
 #include <random>
+#include "platform_render.h"
 
 b2WorldId world_id;
 std::vector<b2BodyId> monument_bodies = {};
@@ -66,8 +67,8 @@ static void make_boundary(float x, float y, float rotation) {
 void init_boundaries() {
 	make_boundary(0.f, 0.f, 0.f);
 	make_boundary(0.f, 0.f, 3.14f / 2.f);
-	make_boundary(1920.f, 0.f, 3.14f / 2.f);
-	make_boundary(1920.f, 1080.f, 0.f);
+	make_boundary(get_screen_width(), 0.f, 3.14f / 2.f);
+	make_boundary(get_screen_width(), get_screen_height(), 0.f);
 }
 
 void init_physics() {

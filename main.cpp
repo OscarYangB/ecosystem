@@ -179,6 +179,12 @@ struct Ant {
     float r;
     float g;
     float b;
+    float reproduce_chance = 0.5f;
+
+    inline void heal(float amount) {
+        health += amount;
+        health = std::min(health, 180.f);
+    }
 
     inline void init(float x, float y, Species species) {
         this->species = species;
@@ -197,18 +203,22 @@ struct Ant {
             animation.textures = { spider_1, spider_2, spider_3 };
             w = 50.f;
             h = 50.f;
+            reproduce_chance = 0.8f;
         }
         else if (species == Species::Deer) {
             animation.textures = { deer_1, deer_2, deer_3, deer_4 };
             w = 50.f;
             h = 100.f;
             speed /= 2.f;
-            health *= 2.f;
+            health *= 1.5f;
+            reproduce_chance = 0.2f;
         }
         else if (species == Species::Frog) {
             animation.textures = { frog_1, frog_2, frog_3 };
-            w = 50.f;
-            h = 50.f;
+            w = 65.f;
+            h = 90.f;
+            speed *= 0.7f;
+            reproduce_chance = 0.35f;
         }
         else if (species == Species::Bird) {
             if (random_float(0.f, 1.f) > 0.5f) {
@@ -239,8 +249,9 @@ struct Food {
 };
 
 struct Tree {
+    static constexpr float TREE_MARGIN = 150.f;
     static constexpr float TREE_SIZE = 250.f;
-    static constexpr int HEALTH_MORE_THAN_FRUIT = 2;
+    static constexpr int HEALTH_MORE_THAN_FRUIT = 3;
     Animation animation{};
     b2BodyId body_id;
     float scale;
@@ -254,7 +265,7 @@ struct Tree {
     int health;
 
     inline void reset_grow_timer(size_t number_of_trees) {
-        grow_timer = random_float(30.f, 100.f);
+        grow_timer = random_float(30.f, 80.f);
     }
 
     inline void add_food() {
@@ -266,7 +277,7 @@ struct Tree {
         food.emplace_back(new_food);
     }
 
-    inline void init(float x, float y) {
+    inline void init(float x, float y, bool has_fruit) {
         scale = random_float(0.8f, 1.2f);
         body_id = create_static_physics_entity(x, y, random_float(0.f, 360.f), (TREE_SIZE * scale) / 2.f);
         animation.textures = { tree_1, tree_2, tree_3 };
@@ -277,11 +288,15 @@ struct Tree {
         g = random_float(0.9f, 1.f);
         b = random_float(0.9f, 1.f);
         
-
-        int fruit = random_integer(3, 6);
-        health = fruit + HEALTH_MORE_THAN_FRUIT;
-        for (int i = 0; i < fruit; i++) {
-            add_food();
+        if (has_fruit) {
+            int fruit = random_integer(4, 8);
+            health = fruit + HEALTH_MORE_THAN_FRUIT;
+            for (int i = 0; i < fruit; i++) {
+                add_food();
+            }
+        }
+        else {
+            health = 20;
         }
 
         b2Body_SetUserData(body_id, this);
@@ -433,7 +448,7 @@ int main() {
 
     for (const b2Vec2& tree_position : tree_positions) {
         Tree tree{};
-        tree.init(tree_position.x, tree_position.y);
+        tree.init(tree_position.x, tree_position.y, true);
         trees.emplace_back(tree);
     }
 
@@ -449,7 +464,7 @@ int main() {
         double deltatime = (new_time - time) / 1000.f;
         time = new_time;
 
-        deltatime *= 1.f;
+        deltatime *= 4.f;
 
         start_render();
 
@@ -511,11 +526,12 @@ int main() {
             b2Vec2 position = b2Body_GetPosition(ant.body_id);
             ant.health -= deltatime;
             if (ant.health <= 0.f) ant.dead = true;
-            ant.animation.update(deltatime);
+            if (position.x > get_screen_width() || position.x < 0 || position.y < 0 || position.y > get_screen_height()) ant.dead = true;
+            ant.animation.update((deltatime * random_float(0.5f, 1.5f)) / 4.f);
+            ant.cooldown_timer += deltatime;
+            ant.direction_timer -= deltatime;
 
             if (ant.species == Species::Spider || ant.species == Species::Deer) {
-                ant.cooldown_timer += deltatime;
-                ant.direction_timer -= deltatime;
                 if (ant.direction_timer < 0.f) {
                     ant.direction_timer = random_float(3.f, 6.f);
                     ant.intended_direction = b2Normalize(b2RotateVector(b2MakeRot(random_float(-degtorad(30), degtorad(30))), b2Body_GetLinearVelocity(ant.body_id)));
@@ -526,13 +542,32 @@ int main() {
                 else if (ant.cooldown_timer > 40.f && ant.health > 60.f) {
                     ant.intended_direction = b2Normalize(get_closest_ant_position(position, &ant, ant.species) - position) * 2.f;
                 }
+                if (ant.species == Species::Spider) {
+                    b2Vec2 closest_predator_to_me = position - get_closest_ant_position(position, &ant, Species::Frog);
+                    if (b2Length(closest_predator_to_me) < 100.f) {
+                        ant.intended_direction = b2Normalize(closest_predator_to_me);
+                    }
+                }
 
                 ant.velocity = exponential_decay(ant.velocity, ant.intended_direction, 1, deltatime);
                 b2Body_SetLinearVelocity(ant.body_id, ant.velocity * ant.speed);
                 ant.animation.framerate = b2Length(ant.velocity * ant.speed) / 4.5f;
             }
-            else if (ant.species == Species::Bird) {
+            else if (ant.species == Species::Frog) {
+                if (ant.direction_timer < 0.f) {
+                    ant.direction_timer = random_float(1.f, 3.f);
+                    ant.intended_direction = b2Normalize(b2RotateVector(b2MakeRot(random_float(-degtorad(60), degtorad(60))), b2Body_GetLinearVelocity(ant.body_id)));
+                }
+                if (ant.health < 25.f) {
+                    ant.intended_direction = b2Normalize(get_closest_ant_position(position, &ant, Species::Spider) - position) * 2.f;
+                }
+                else if (ant.cooldown_timer > 40.f && ant.health > 60.f) {
+                    ant.intended_direction = b2Normalize(get_closest_ant_position(position, &ant, ant.species) - position) * 2.f;
+                }
 
+                float animation_coeff = (0.7f + (ant.animation.index / (ant.animation.textures.size() - 1)) * 0.7f);
+                ant.velocity = exponential_decay(ant.velocity, ant.intended_direction, 1, deltatime);
+                b2Body_SetLinearVelocity(ant.body_id, ant.velocity * ant.speed * animation_coeff);
             }
 
             if (ant.species != Species::Bird) {
@@ -544,6 +579,7 @@ int main() {
 
         std::vector<b2Vec2> new_ants{};
         std::vector<Species> new_ants_species{};
+        std::vector<float> new_ant_healths{};
         auto events = b2World_GetContactEvents(world_id);
         for (int i = 0; i < events.beginCount; i++) {
             auto body_a = b2Shape_GetBody(events.beginEvents[i].shapeIdA);
@@ -561,21 +597,31 @@ int main() {
                     hit_trees.emplace_back(&tree);
                 }
             }
-            if (hit_ants.size() == 2 && hit_ants[0]->species == hit_ants[1]->species) { // Collision was between 2 ants of same species
-                if (random_float(0.f, 1.f) > 0.4f && hit_ants[0]->cooldown_timer > 7.f && hit_ants[1]->cooldown_timer > 7.f) {
-                    b2Vec2 position = b2Lerp(b2Body_GetPosition(body_a), b2Body_GetPosition(body_b), 0.5);
-                    hit_ants[0]->health /= 1.2f;
-                    hit_ants[1]->health /= 1.2f;
-                    new_ants.emplace_back(position);
-                    new_ants_species.emplace_back(hit_ants[0]->species);
+            if (hit_ants.size() == 2) { // Collision was between 2 ants of same species
+                if (hit_ants[0]->species == hit_ants[1]->species) {
+                    if (random_float(0.f, 1.f) < hit_ants[0]->reproduce_chance && hit_ants[0]->cooldown_timer > 7.f && hit_ants[1]->cooldown_timer > 7.f) {
+                        b2Vec2 position = b2Lerp(b2Body_GetPosition(body_a), b2Body_GetPosition(body_b), 0.5);
+                        hit_ants[0]->health /= 1.2f;
+                        hit_ants[1]->health /= 1.2f;
+                        new_ants.emplace_back(position);
+                        new_ants_species.emplace_back(hit_ants[0]->species);
+                        new_ant_healths.emplace_back(hit_ants[0]->health);
+                    }
+                    hit_ants[0]->cooldown_timer = 0.f;
+                    hit_ants[1]->cooldown_timer = 0.f;
                 }
-                hit_ants[0]->cooldown_timer = 0.f;
-                hit_ants[1]->cooldown_timer = 0.f;
+                if ((hit_ants[0]->species == Species::Frog && hit_ants[1]->species == Species::Spider) ||
+                    (hit_ants[1]->species == Species::Frog && hit_ants[0]->species == Species::Spider)) {
+                    Ant* spider = hit_ants[0]->species == Species::Spider ? hit_ants[0] : hit_ants[1];
+                    Ant* frog = hit_ants[0]->species == Species::Frog ? hit_ants[0] : hit_ants[1];
+                    spider->dead = true;
+                    frog->heal(random_float(60.f, 80.f));
+                }
             }
-            if (hit_trees.size() == 1 && hit_ants.size() == 1) {
+            if (hit_trees.size() == 1 && hit_ants.size() == 1 && hit_ants[0]->species != Species::Frog) {
                 if (hit_trees[0]->food.size() > 0) {
                     hit_trees[0]->food.erase(hit_trees[0]->food.end() - 1, hit_trees[0]->food.end());
-                    hit_ants[0]->health += random_float(60.f, 80.f);
+                    hit_ants[0]->heal(random_float(60.f, 80.f));
                 }
                 hit_trees[0]->health--;
                 if (hit_trees[0]->health <= 0) {
@@ -589,6 +635,7 @@ int main() {
             }
             ants.emplace_back();
             ants[ants.size() - 1].init(new_ants[i].x, new_ants[i].y, new_ants_species[i]);
+            ants[ants.size() - 1].health = new_ant_healths[i];
         }
 
         b2SensorEvents sensorEvents = b2World_GetSensorEvents(world_id);
@@ -606,18 +653,19 @@ int main() {
         for (int i = 0; i < trees.size(); i++) {
             trees[i].animation.update(deltatime);
             b2Pos position = b2Body_GetPosition(trees[i].body_id);
+            if (position.x > get_screen_width() - Tree::TREE_MARGIN || position.x < 0 + Tree::TREE_MARGIN || position.y < 0 + Tree::TREE_MARGIN || position.y > get_screen_height() - Tree::TREE_MARGIN) trees[i].dead = true;
             SDL_SetTextureColorMod(trees[i].animation.get_texture(), trees[i].r * 255, trees[i].g * 255, trees[i].b * 255);
             const float tree_size = Tree::TREE_SIZE * trees[i].scale;
             render_entity(position.x, position.y, b2Rot_GetAngle(b2Body_GetRotation(trees[i].body_id)), tree_size, tree_size, trees[i].animation.get_texture());
 
             trees[i].grow_timer -= deltatime;
             if (trees[i].grow_timer < 0.f) {
-                if (trees.size() > 200) {
+                if (trees.size() > 50) {
                     trees[random_integer(0, trees.size() - 2)].dead = true;
                 }
                 trees[i].reset_grow_timer(trees.size());
                 trees.emplace_back();              
-                trees[trees.size() - 1].init(position.x + random_float(-tree_size/4.f, tree_size/4.f), position.y + random_float(-tree_size/4.f, tree_size/4.f));
+                trees[trees.size() - 1].init(position.x + random_float(-tree_size/3.f, tree_size/3.f), position.y + random_float(-tree_size/3.f, tree_size/3.f), true);
             }
 
             trees[i].death_timer -= deltatime;
@@ -674,41 +722,46 @@ int main() {
         auto remove_iter_tree = std::remove_if(trees.begin(), trees.end(), [](const Tree& tree) {return tree.dead; });
         trees.erase(remove_iter_tree, trees.end());
 
-        bool spiders_extint = true;
-        bool deer_extint = true;
+
+
+        constexpr int min_spiders = 10;
+        constexpr int min_deer = 4;
+        constexpr int min_frogs = 2;
+
+        int number_of_spiders = 0;
+        int number_of_deer = 0;
+        int number_of_frogs = 0;
         bool frogs_extint = true;
         for (Ant& ant : ants) {
             if (ant.species == Species::Spider) {
-                spiders_extint = false;
+                number_of_spiders++;
             }
             else if (ant.species == Species::Deer) {
-                deer_extint = false;
+                number_of_deer++;
             }
             else if (ant.species == Species::Frog) {
-                frogs_extint = false;
+                number_of_frogs++;
             }
         }
-        for (int i = 0; i < 4; i++) {
-            if (spiders_extint) {
-                Ant ant{};
-                ant.init(random_float(0.f, get_screen_width()), random_float(0.f, get_screen_height()), Species::Spider);
-                ants.emplace_back(ant);
-            }
-            if (deer_extint) {
-                Ant ant{};
-                ant.init(random_float(0.f, get_screen_width()), random_float(0.f, get_screen_height()), Species::Deer);
-                ants.emplace_back(ant);
-            }
-            if (frogs_extint) {
-                Ant ant{};
-                ant.init(random_float(0.f, get_screen_width()), random_float(0.f, get_screen_height()), Species::Frog);
-                ants.emplace_back(ant);
-            }
-            if (trees.size() == 0) {
-                Tree tree{};
-                tree.init(random_float(0.f, get_screen_width()), random_float(0.f, get_screen_height()));
-                trees.emplace_back(tree);
-            }
+        for (int i = 0; i < min_spiders - number_of_spiders && i >= 0; i++) {
+            Ant ant{};
+            ant.init(random_float(0.f, get_screen_width()), random_float(0.f, get_screen_height()), Species::Spider);
+            ants.emplace_back(ant);
+        }
+        for (int i = 0; i < min_deer - number_of_deer && i >= 0; i++) {
+            Ant ant{};
+            ant.init(random_float(0.f, get_screen_width()), random_float(0.f, get_screen_height()), Species::Deer);
+            ants.emplace_back(ant);
+        }
+        for (int i = 0; i < min_frogs - number_of_frogs && i >= 0; i++) {
+            Ant ant{};
+            ant.init(random_float(0.f, get_screen_width()), random_float(0.f, get_screen_height()), Species::Frog);
+            ants.emplace_back(ant);
+        }
+        for (int i = 0; i < (4 - (int)trees.size()); i++) {
+            Tree tree{};
+            tree.init(random_float(0.f + Tree::TREE_MARGIN, get_screen_width() - Tree::TREE_MARGIN), random_float(0.f + Tree::TREE_MARGIN, get_screen_height() - Tree::TREE_MARGIN), false);
+            trees.emplace_back(tree);
         }
 
         //std::cout << 1.f / deltatime << "\n";
