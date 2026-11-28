@@ -28,6 +28,7 @@ SDL_Texture* frog_3 = nullptr;
 SDL_Texture* fruit[11] = {};
 SDL_Texture* bird_1 = nullptr;
 SDL_Texture* bird_2 = nullptr;
+SDL_Texture* tsts = nullptr;
 
 void draw_white() {
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
@@ -136,6 +137,7 @@ void load_assets() {
     load_image("Fruit-10.png", &fruit[10]);
     load_image("bird-blue.png", &bird_1);
     load_image("bird-orange.png", &bird_2);
+    load_image("tstsian.png", &tsts);
 }
 
 bool start_window() {

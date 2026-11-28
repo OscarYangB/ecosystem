@@ -101,12 +101,14 @@ Monument monuments[]{
 
     { MonumentType::SPAWNER, Species::Spider, 2.f },
     { MonumentType::SPAWNER, Species::Deer, 2.f },
-    // =========================================
-    { MonumentType::SWARM, Species::Bird, 1.f },
-    { MonumentType::SWARM, Species::Bird, 2.f },
-    { MonumentType::SWARM, Species::Bird, 3.f },
 
-    // ========================================
+    { MonumentType::TSTS, Species::Spider, 10.f },
+    { MonumentType::TSTS, Species::Spider, 20.f },
+    { MonumentType::TSTS, Species::Spider, 30.f },
+    { MonumentType::TSTS, Species::Spider, 3.f },
+    { MonumentType::TSTS, Species::Spider, 3.f },
+    { MonumentType::TSTS, Species::Spider, 3.f },
+
     { MonumentType::SPAWNER, Species::Frog, 2.f },
 
     { MonumentType::SPAWNER, Species::Spider, 3.f },
@@ -121,19 +123,9 @@ Monument monuments[]{
     { MonumentType::ATTRACTOR, Species::Deer, 2.f },
     { MonumentType::ATTRACTOR, Species::Frog, 2.f },
 
-    { MonumentType::REPELLOR, Species::Spider, 1.f },
-    { MonumentType::REPELLOR, Species::Deer, 1.f },
-    { MonumentType::REPELLOR, Species::Frog, 1.f },
-
     { MonumentType::REPELLOR, Species::Spider, 2.f },
     { MonumentType::REPELLOR, Species::Deer, 2.f },
     { MonumentType::REPELLOR, Species::Frog, 2.f },
-
-    { MonumentType::TSTS },
-    { MonumentType::TSTS },
-    { MonumentType::TSTS },
-    { MonumentType::TSTS },
-
 
     { MonumentType::SWARM, Species::Bird, 1.f },
     { MonumentType::SWARM, Species::Bird, 2.f },
@@ -142,11 +134,13 @@ Monument monuments[]{
     { MonumentType::KILL_SPECIES, Species::Deer, 1.f },
     { MonumentType::KILL_SPECIES, Species::Frog, 1.f },
 
-    { MonumentType::SPEEDUP, Species::Spider, 2.f },
-    { MonumentType::SPEEDUP, Species::Spider, 4.f },
+    { MonumentType::KILL_SPECIES, Species::Spider, 3.f },
+    { MonumentType::KILL_SPECIES, Species::Deer, 3.f },
+    { MonumentType::KILL_SPECIES, Species::Frog, 3.f },
+
+    { MonumentType::SPEEDUP, Species::Spider, 0.25f },
     { MonumentType::SPEEDUP, Species::Spider, 10.f },
 
-    { MonumentType::GROWTH, Species::Spider, 2.f },
     { MonumentType::GROWTH, Species::Spider, 4.f },
     { MonumentType::GROWTH, Species::Spider, 10.f },
 };
@@ -252,6 +246,7 @@ struct Ant {
     float g;
     float b;
     float reproduce_chance = 0.5f;
+    bool is_tsts = false;
 
     inline void heal(float amount) {
         health += amount;
@@ -272,10 +267,20 @@ struct Ant {
         b2Body_SetLinearVelocity(body_id, velocity);
 
         if (species == Species::Spider) {
-            animation.textures = { spider_1, spider_2, spider_3 };
+            reproduce_chance = 0.8f;
             w = 50.f;
             h = 50.f;
-            reproduce_chance = 0.8f;
+            if (is_tsts) {
+                animation.textures = { tsts, tsts, tsts };
+                reproduce_chance = 0.f;
+                w = 120.f;
+                h = 211.f;
+                health = 20.f;
+            }
+            else {
+                animation.textures = { spider_1, spider_2, spider_3 };
+            }
+
         }
         else if (species == Species::Deer) {
             animation.textures = { deer_1, deer_2, deer_3, deer_4 };
@@ -474,13 +479,54 @@ void calibrate() {
     perspective_matrix = cv::getPerspectiveTransform(corners, unit_square);
 }
 
+enum class AttractorType {
+    ATTRACT,
+    REPEL,
+    KILL
+};
+
 struct Attractor {
-    bool repel = false;
+    AttractorType type;
     b2Vec2 position;
     float power;
     Species species;
 };
-std::vector<Attractor> attractors;
+std::vector<Attractor> attractors{};
+
+struct Speedup {
+    float amount;
+    b2Vec2 position;
+    float radius;
+    bool for_trees;
+};
+std::vector<Speedup> speedups{};
+
+float get_local_speedup(b2Vec2 position, bool trees) {
+    float speed = 1.f;
+    for (const Speedup& speedup : speedups) {
+        if (speedup.for_trees != trees) {
+            continue;
+        }
+        if (b2Distance(position, speedup.position) < speedup.radius) {
+            speed *= speedup.amount;
+        }
+    }
+    return speed;
+}
+
+void attract_ant(Ant& ant) {
+    for (const Attractor& attractor : attractors) {
+        if (attractor.species != ant.species && attractor.type != AttractorType::REPEL) continue;
+        b2Vec2 me_to_attractor = attractor.position - b2Body_GetPosition(ant.body_id);
+        if (b2Length(me_to_attractor) < attractor.power) {
+            if (attractor.type == AttractorType::REPEL) me_to_attractor *= -1.f;
+            ant.intended_direction = b2Normalize(me_to_attractor);
+        }
+        if (attractor.type == AttractorType::KILL && b2Length(me_to_attractor) < MONUMENT_LENGTH) {
+            ant.dead = true;
+        }
+    }
+}
 
 b2Vec2 random_position_on_edge() {
     b2Vec2 random_position{};
@@ -621,12 +667,16 @@ int main() {
         update_physics(deltatime);
         for (Ant& ant : ants) {
             b2Vec2 position = b2Body_GetPosition(ant.body_id);
-            ant.health -= deltatime;
+            float local_speedup = get_local_speedup(position, false);
+            float local_deltatime = deltatime * local_speedup;
+            ant.health -= local_deltatime;
             if (ant.health <= 0.f) ant.dead = true;
-            if (position.x > get_screen_width() || position.x < 0 || position.y < 0 || position.y > get_screen_height()) ant.dead = true;
-            ant.animation.update((deltatime * random_float(0.5f, 1.5f)) / 4.f);
-            ant.cooldown_timer += deltatime;
-            ant.direction_timer -= deltatime;
+            if (position.x > get_screen_width() || position.x < 0 || position.y < 0 || position.y > get_screen_height()) {
+                ant.dead = true;
+            }
+            ant.animation.update((local_deltatime* random_float(0.5f, 1.5f)) / 4.f);
+            ant.cooldown_timer += local_deltatime;
+            ant.direction_timer -= local_deltatime;
 
             if (ant.species == Species::Spider || ant.species == Species::Deer) {
                 if (ant.direction_timer < 0.f) {
@@ -646,17 +696,10 @@ int main() {
                     }
                 }
 
-                for (const Attractor& attractor : attractors) {
-                    if (attractor.species != ant.species && !attractor.repel) continue;
-                    b2Vec2 me_to_attractor = attractor.position - position;
-                    if (b2Length(me_to_attractor) < attractor.power) {
-                        if (attractor.repel) me_to_attractor *= -1.f;
-                        ant.intended_direction = b2Normalize(me_to_attractor);
-                    }
-                }
+                attract_ant(ant);
 
-                ant.velocity = exponential_decay(ant.velocity, ant.intended_direction, 1, deltatime);
-                b2Body_SetLinearVelocity(ant.body_id, ant.velocity * ant.speed);
+                ant.velocity = exponential_decay(ant.velocity, ant.intended_direction, 1, local_deltatime);
+                b2Body_SetLinearVelocity(ant.body_id, ant.velocity * ant.speed * local_speedup);
                 ant.animation.framerate = b2Length(ant.velocity * ant.speed) / 4.5f;
             }
             else if (ant.species == Species::Frog) {
@@ -679,9 +722,11 @@ int main() {
                     }
                 }
 
+                attract_ant(ant);
+
                 float animation_coeff = (0.7f + (ant.animation.index / (ant.animation.textures.size() - 1)) * 0.7f);
-                ant.velocity = exponential_decay(ant.velocity, ant.intended_direction, 1, deltatime);
-                b2Body_SetLinearVelocity(ant.body_id, ant.velocity * ant.speed * animation_coeff);
+                ant.velocity = exponential_decay(ant.velocity, ant.intended_direction, 1, local_deltatime);
+                b2Body_SetLinearVelocity(ant.body_id, ant.velocity * ant.speed * animation_coeff * local_speedup);
             }
 
             if (ant.species != Species::Bird) {
@@ -765,14 +810,15 @@ int main() {
         
 
         for (int i = 0; i < trees.size(); i++) {
-            trees[i].animation.update(deltatime);
             b2Pos position = b2Body_GetPosition(trees[i].body_id);
+            float local_deltatime = deltatime * get_local_speedup(position, true);
+            trees[i].animation.update(local_deltatime);
             if (position.x > get_screen_width() - Tree::TREE_MARGIN || position.x < 0 + Tree::TREE_MARGIN || position.y < 0 + Tree::TREE_MARGIN || position.y > get_screen_height() - Tree::TREE_MARGIN) trees[i].dead = true;
             SDL_SetTextureColorMod(trees[i].animation.get_texture(), trees[i].r * 255, trees[i].g * 255, trees[i].b * 255);
             const float tree_size = Tree::TREE_SIZE * trees[i].scale;
             render_entity(position.x, position.y, b2Rot_GetAngle(b2Body_GetRotation(trees[i].body_id)), tree_size, tree_size, trees[i].animation.get_texture());
 
-            trees[i].grow_timer -= deltatime;
+            trees[i].grow_timer -= local_deltatime;
             if (trees[i].grow_timer < 0.f) {
                 if (trees.size() > 50) {
                     trees[random_integer(0, trees.size() - 2)].dead = true;
@@ -782,7 +828,7 @@ int main() {
                 trees[trees.size() - 1].init(position.x + random_float(-tree_size/3.f, tree_size/3.f), position.y + random_float(-tree_size/3.f, tree_size/3.f), true);
             }
 
-            trees[i].death_timer -= deltatime;
+            trees[i].death_timer -= local_deltatime;
             if (trees[i].death_timer < 0.f) {
                 trees[i].dead = true;
             }
@@ -816,19 +862,24 @@ int main() {
 
         static float spawner_timers[NUMBER_OF_MONUMENTS] = {};
         attractors.clear();
+        speedups.clear();
         for (int i = 0; i < NUMBER_OF_MONUMENTS; i++) {
             if (is_monument_enabled(i)) {
-                monuments[i].animation.update(deltatime);
+                float local_deltatime = deltatime * get_local_speedup(monuments[i].position, false);
+                monuments[i].animation.update(local_deltatime);
                 render_entity(monuments[i].position.x, monuments[i].position.y, 0.f, 53, 53, monuments[i].animation.get_texture());
 
                 if (monuments[i].type == MonumentType::ATTRACTOR) {
-                    attractors.emplace_back(Attractor{ false, monuments[i].position, 500.f * monuments[i].value, monuments[i].species});
+                    attractors.emplace_back(Attractor{ AttractorType::ATTRACT, monuments[i].position, 500.f * monuments[i].value, monuments[i].species});
                 }
                 else if (monuments[i].type == MonumentType::REPELLOR) {
-                    attractors.emplace_back(Attractor{ true, monuments[i].position, 500.f * monuments[i].value, monuments[i].species });
+                    attractors.emplace_back(Attractor{ AttractorType::REPEL, monuments[i].position, 500.f * monuments[i].value, monuments[i].species });
+                }
+                else if (monuments[i].type == MonumentType::KILL_SPECIES) {
+                    attractors.emplace_back(Attractor{ AttractorType::KILL, monuments[i].position, 500.f * monuments[i].value, monuments[i].species });
                 }
                 else if (monuments[i].type == MonumentType::SPAWNER) {
-                    spawner_timers[i] += deltatime;
+                    spawner_timers[i] += local_deltatime;
                     if (spawner_timers[i] > 4.f / monuments[i].value) {
                         spawner_timers[i] = 0.f;
                         Ant ant{};
@@ -838,11 +889,28 @@ int main() {
                     }
                 } 
                 else if (monuments[i].type == MonumentType::SWARM) {
-                    spawner_timers[i] += deltatime;
+                    spawner_timers[i] += local_deltatime;
                     if (spawner_timers[i] > 4.f / monuments[i].value) {
                         spawner_timers[i] = 0.f;
                         b2Vec2 position = random_position_on_edge();
                         spawn_bird(position, b2Normalize((monuments[i].position + random_direction() * MONUMENT_LENGTH) - position));
+                    }
+                }
+                else if (monuments[i].type == MonumentType::SPEEDUP) {
+                    speedups.emplace_back(Speedup{monuments[i].value, monuments[i].position, 300.f, false});
+                }
+                else if (monuments[i].type == MonumentType::GROWTH) {
+                    speedups.emplace_back(Speedup{ monuments[i].value, monuments[i].position, 300.f, true });
+                }
+                else if (monuments[i].type == MonumentType::TSTS) {
+                    spawner_timers[i] += local_deltatime;
+                    if (spawner_timers[i] > 4.f / monuments[i].value) {
+                        spawner_timers[i] = 0.f;
+                        Ant ant{};
+                        b2Vec2 spawn_point = monuments[i].position + random_direction() * (MONUMENT_LENGTH / 2.f);
+                        ant.is_tsts = true;
+                        ant.init(spawn_point.x, spawn_point.y, monuments[i].species);
+                        ants.emplace_back(ant);
                     }
                 }
             }
