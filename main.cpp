@@ -167,7 +167,7 @@ cv::Mat perspective_matrix;
 bool apply_perspective = false;
 
 void test() {
-    video = cv::VideoCapture(0);
+    video = cv::VideoCapture(0, cv::CAP_DSHOW);
     video.set(cv::CAP_PROP_FRAME_WIDTH, 1280);
     video.set(cv::CAP_PROP_FRAME_HEIGHT, 720);
 
@@ -434,7 +434,7 @@ void calibrate() {
     draw_white();
     start_render();
     const float code_size = 500.f;
-    const float margin = 10.f;
+    const float margin = 14.f;
     const int screen_width = get_screen_width() - margin;
     const int screen_height = get_screen_height() - margin;
     render_code(margin, margin, code_size, code_size, code_1);
@@ -575,7 +575,7 @@ int main() {
     //}
     //return 0;
 
-    video = cv::VideoCapture(0);
+    video = cv::VideoCapture(0, cv::CAP_DSHOW);
     video.set(cv::CAP_PROP_FRAME_WIDTH, 1280);
     video.set(cv::CAP_PROP_FRAME_HEIGHT, 720);
 
@@ -591,7 +591,7 @@ int main() {
     calibrate();
     start_render();
     end_render();
-    SDL_Delay(1000.f);
+    SDL_Delay(2000.f);
 
     mutex = SDL_CreateMutex();
 
@@ -961,7 +961,7 @@ int main() {
             if (is_monument_enabled(i)) {
                 float local_deltatime = deltatime * get_local_speedup(monuments[i].position, false);
                 monuments[i].animation.update(local_deltatime);
-                render_entity(monuments[i].position.x, monuments[i].position.y, monuments[i].angle, 53, 53, monuments[i].animation.get_texture());
+                render_entity(monuments[i].position.x, monuments[i].position.y, monuments[i].angle, MONUMENT_LENGTH, MONUMENT_LENGTH, monuments[i].animation.get_texture());
 
                 if (monuments[i].type == MonumentType::ATTRACTOR) {
                     attractors.emplace_back(Attractor{ AttractorType::ATTRACT, monuments[i].position, 500.f * monuments[i].value, monuments[i].species});
@@ -1026,6 +1026,12 @@ int main() {
         trees.erase(remove_iter_tree, trees.end());
 
         //std::cout << 1.f / deltatime << "\n";
+
+        for (int i = 0; i < NUMBER_OF_MONUMENTS; i++) {
+            if (is_monument_enabled(i)) {
+                draw_rect(monuments[i].position.x, monuments[i].position.y, MONUMENT_LENGTH, MONUMENT_LENGTH);
+            }
+        }
 
         end_render();
 

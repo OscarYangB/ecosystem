@@ -38,11 +38,10 @@ void draw_black() {
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 }
 
-void draw_rect_around_point(int x, int y, int w, int h) {
-    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-    SDL_FRect rect = { x, y, w, h };
-    SDL_RenderRect(renderer, &rect);
+void draw_rect(int x, int y, int w, int h) {
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_FRect rect = { x - w/2.f, y-h/2.f, w, h };
+    SDL_RenderFillRect(renderer, &rect);
 }
 
 void render_entity(float x, float y, double angle, float w, float h, SDL_Texture* texture) {

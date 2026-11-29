@@ -3,7 +3,7 @@
 #include <box2d/box2d.h>
 
 extern b2WorldId world_id;
-constexpr float MONUMENT_LENGTH = 53;
+constexpr float MONUMENT_LENGTH = 100;
 
 void init_physics();
 b2BodyId create_static_physics_entity(float x, float y, float rotation, float size);

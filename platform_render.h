@@ -31,7 +31,7 @@ extern SDL_Texture* bird_1;
 extern SDL_Texture* bird_2;
 extern SDL_Texture* tsts;
 
-void draw_rect_around_point(int x, int y, int w, int h);
+void draw_rect(int x, int y, int w, int h);
 void start_render();
 void end_render();
 bool start_window();
