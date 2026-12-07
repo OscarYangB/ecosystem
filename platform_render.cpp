@@ -1,5 +1,6 @@
 #include "platform_render.h"
 #include <iostream>
+#include <string>
 
 static SDL_Window* window = nullptr;
 static SDL_Renderer* renderer = nullptr;
@@ -18,17 +19,57 @@ SDL_Texture* code_4 = nullptr;
 SDL_Texture* spider_1 = nullptr;
 SDL_Texture* spider_2 = nullptr;
 SDL_Texture* spider_3 = nullptr;
+SDL_Texture* red_spider_1 = nullptr;
+SDL_Texture* red_spider_2 = nullptr;
+SDL_Texture* red_spider_3 = nullptr;
+SDL_Texture* yellow_spider_1 = nullptr;
+SDL_Texture* yellow_spider_2 = nullptr;
+SDL_Texture* yellow_spider_3 = nullptr;
 SDL_Texture* deer_1 = nullptr;
 SDL_Texture* deer_2 = nullptr;
 SDL_Texture* deer_3 = nullptr;
 SDL_Texture* deer_4 = nullptr;
+SDL_Texture* deer_eating = nullptr;
+SDL_Texture* blue_deer_1 = nullptr;
+SDL_Texture* blue_deer_2 = nullptr;
+SDL_Texture* blue_deer_3 = nullptr;
+SDL_Texture* blue_deer_4 = nullptr;
+SDL_Texture* blue_deer_eating = nullptr;
+SDL_Texture* purple_deer_1 = nullptr;
+SDL_Texture* purple_deer_2 = nullptr;
+SDL_Texture* purple_deer_3 = nullptr;
+SDL_Texture* purple_deer_4 = nullptr;
+SDL_Texture* purple_deer_eating = nullptr;
 SDL_Texture* frog_1 = nullptr;
 SDL_Texture* frog_2 = nullptr;
 SDL_Texture* frog_3 = nullptr;
+SDL_Texture* frog_4 = nullptr;
+SDL_Texture* frog_eating = nullptr;
+SDL_Texture* green_frog_1 = nullptr;
+SDL_Texture* green_frog_2 = nullptr;
+SDL_Texture* green_frog_3 = nullptr;
+SDL_Texture* green_frog_4 = nullptr;
+SDL_Texture* green_frog_eating = nullptr;
+SDL_Texture* sick_frog_1 = nullptr;
+SDL_Texture* sick_frog_2 = nullptr;
+SDL_Texture* sick_frog_3 = nullptr;
+SDL_Texture* sick_frog_4 = nullptr;
+SDL_Texture* sick_frog_eating = nullptr;
 SDL_Texture* fruit[11] = {};
-SDL_Texture* bird_1 = nullptr;
-SDL_Texture* bird_2 = nullptr;
-SDL_Texture* tsts = nullptr;
+SDL_Texture* tsts_1 = nullptr;
+SDL_Texture* tsts_2 = nullptr;
+SDL_Texture* tsts_3 = nullptr;
+SDL_Texture* tsts_4 = nullptr;
+SDL_Texture* bird_blue_1   = nullptr;
+SDL_Texture* bird_blue_2   = nullptr;
+SDL_Texture* bird_blue_3   = nullptr;
+SDL_Texture* bird_orange_1 = nullptr;
+SDL_Texture* bird_orange_2 = nullptr;
+SDL_Texture* bird_orange_3 = nullptr;
+std::array<SDL_Texture*, 20> ripples_1 = {};
+std::array<SDL_Texture*, 19> ripples_2 = {};
+std::array<SDL_Texture*, 24> ripples_3 = {};
+SDL_Texture* square = nullptr;
 
 void draw_white() {
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
@@ -113,16 +154,45 @@ void load_assets() {
     load_image("code_2.png", &code_2);
     load_image("code_3.png", &code_3);
     load_image("code_4.png", &code_4);
-    load_image("spider-1.png", &spider_1);
-    load_image("spider-2.png", &spider_2);
-    load_image("spider-3.png", &spider_3);
-    load_image("frog-1.png", &frog_1);
-    load_image("frog-2.png", &frog_2);
-    load_image("frog-3.png", &frog_3);
-    load_image("deer-1.png", &deer_1);
-    load_image("deer-2.png", &deer_2);
-    load_image("deer-3.png", &deer_3);
-    load_image("deer-4.png", &deer_4);
+    load_image("spider1-1.png", &spider_1);
+    load_image("spider1-2.png", &spider_2);
+    load_image("spider1-3.png", &spider_3);
+    load_image("spider2-1.png", &red_spider_1);
+    load_image("spider2-2.png", &red_spider_2);
+    load_image("spider2-3.png", &red_spider_3);
+    load_image("spider3-1.png", &yellow_spider_1);
+    load_image("spider3-2.png", &yellow_spider_2);
+    load_image("spider3-3.png", &yellow_spider_3);
+    load_image("frog1-1.png", &frog_1);
+    load_image("frog1-2.png", &frog_2);
+    load_image("frog1-3.png", &frog_3);
+    load_image("frog1-4.png", &frog_4);
+    load_image("frog1-eat.png", &frog_eating);
+    load_image("frog2-1.png", &green_frog_1);
+    load_image("frog2-2.png", &green_frog_2);
+    load_image("frog2-3.png", &green_frog_3);
+    load_image("frog2-4.png", &green_frog_4);
+    load_image("frog2-eat.png", &green_frog_eating);
+    load_image("frog3-1.png", &sick_frog_1);
+    load_image("frog3-2.png", &sick_frog_2);
+    load_image("frog3-3.png", &sick_frog_3);
+    load_image("frog3-4.png", &sick_frog_4);
+    load_image("frog3-eat.png", &sick_frog_eating);
+    load_image("deer1-1.png", &deer_1);
+    load_image("deer1-2.png", &deer_2);
+    load_image("deer1-3.png", &deer_3);
+    load_image("deer1-4.png", &deer_4);
+    load_image("deer1-eat.png", &deer_eating);
+    load_image("deer2-1.png", &blue_deer_1);
+    load_image("deer2-2.png", &blue_deer_2);
+    load_image("deer2-3.png", &blue_deer_3);
+    load_image("deer2-4.png", &blue_deer_4);
+    load_image("deer2-eat.png", &blue_deer_eating);
+    load_image("deer3-1.png", &purple_deer_1);
+    load_image("deer3-2.png", &purple_deer_2);
+    load_image("deer3-3.png", &purple_deer_3);
+    load_image("deer3-4.png", &purple_deer_4);
+    load_image("deer3-eat.png", &purple_deer_eating);
     load_image("Fruit-1.png", &fruit[0]);
     load_image("Fruit-1.png", &fruit[1]);
     load_image("Fruit-2.png", &fruit[2]);
@@ -134,9 +204,29 @@ void load_assets() {
     load_image("Fruit-8.png", &fruit[8]);
     load_image("Fruit-9.png", &fruit[9]);
     load_image("Fruit-10.png", &fruit[10]);
-    load_image("bird-blue.png", &bird_1);
-    load_image("bird-orange.png", &bird_2);
-    load_image("tstsian.png", &tsts);
+    load_image("bird-blue-1.png", &bird_blue_1);
+    load_image("bird-blue-2.png", &bird_blue_2);
+    load_image("bird-blue-3.png", &bird_blue_3);
+    load_image("bird-orange-1.png", &bird_orange_1);
+    load_image("bird-orange-2.png", &bird_orange_2);
+    load_image("bird-orange-3.png", &bird_orange_3);
+    load_image("tstsian1.png", &tsts_1);
+    load_image("tstsian2.png", &tsts_2);
+    load_image("tstsian3.png", &tsts_3);
+    load_image("tstsian4.png", &tsts_4);
+    for (int i = 0; i < ripples_1.size(); i++) {
+        load_image(("Ripple_1-" + std::to_string(i+1) + ".png").c_str(), &ripples_1[i]);
+         i + 1;
+    }
+    for (int i = 0; i < ripples_2.size(); i++) {
+        load_image(("Ripple_2-" + std::to_string(i + 1) + ".png").c_str(), &ripples_2[i]);
+        i + 1;
+    }
+    for (int i = 0; i < ripples_3.size(); i++) {
+        load_image(("Ripple_3-" + std::to_string(i + 1) + ".png").c_str(), &ripples_3[i]);
+        i + 1;
+    }
+    load_image("square.png", &square);
 }
 
 bool start_window() {

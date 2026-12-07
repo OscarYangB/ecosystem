@@ -17,33 +17,70 @@ b2Vec2 random_direction() {
     return b2RotateVector(b2MakeRot(random_float(0.f, 2.f * 3.14f)), b2Vec2{ 1.f, 0.f });
 }
 
+enum class AnimationType {
+    PING_PONG,
+    HIT_AND_RUN,
+    BACKWARD,
+    FORWARD,
+};
+
 struct Animation {
     std::vector<SDL_Texture*> textures = {};
     int index = 0;
     bool forward = true;
     float framerate = 6.f;
     float timer = 0;
+    AnimationType type = AnimationType::PING_PONG;
+    SDL_Texture* eating_texture = nullptr;
+    float eating_timer = 0.f;
 
     inline SDL_Texture* get_texture() {
+        if (eating_timer > 0.f && eating_texture != nullptr) {
+            return eating_texture;
+        }
         return textures[index];
     }
 
     inline void update(float deltatime) {
+        if (eating_timer > 0.f) {
+            eating_timer -= deltatime;
+        }
+
+        if (type == AnimationType::FORWARD || type == AnimationType::HIT_AND_RUN) {
+            forward = true;
+        }
+        else if (type == AnimationType::BACKWARD) {
+            forward = false;
+        }
+
         timer += deltatime;
         if (timer > 1.f / framerate) {
             timer = 0.f;
             if (forward) {
                 index++;
                 if (index > textures.size() - 1) {
-                    forward = false;
-                    index = textures.size() - 2;
+                    if (type == AnimationType::PING_PONG) {
+                        forward = false;
+                        index = textures.size() - 2;
+                    }
+                    else if (type == AnimationType::FORWARD) {
+                        index = 0;
+                    }
+                    else {
+                        index -= 5;
+                    }
                 }
             }
             else {
                 index--;
                 if (index < 0) {
-                    forward = true;
-                    index = 2;
+                    if (type == AnimationType::PING_PONG) {
+                        forward = true;
+                        index = 2;
+                    }
+                    else {
+                        index = textures.size() - 1;
+                    }
                 }
             }
         }
@@ -237,6 +274,7 @@ static int SDLCALL computer_vision_thread(void* ptr) {
 }
 
 struct Ant {
+    float start_lifespan;
     float lifespan;
     float health;
     float speed;
@@ -265,7 +303,8 @@ struct Ant {
     inline void init(float x, float y, Species species) {
         this->species = species;
         body_id = create_physics_entity(x, y, 20.f, species == Species::Bird);
-        lifespan = random_float(180.f, 360.f);
+        start_lifespan = random_float(180.f, 360.f);
+        lifespan = start_lifespan;
         health = random_float(60.f, 180.f);
         speed = random_float(8.f, 12.f) * 4.f;
         scale = random_float(0.9f, 1.1f);
@@ -281,42 +320,77 @@ struct Ant {
             w = 50.f;
             h = 50.f;
             if (is_tsts) {
-                animation.textures = { tsts, tsts, tsts };
+                animation.textures = { tsts_1, tsts_2, tsts_3, tsts_4 };
                 reproduce_chance = 0.f;
                 w = 120.f;
                 h = 211.f;
                 health = 20.f;
             }
             else {
-                animation.textures = { spider_1, spider_2, spider_3 };
+                float random = random_float(0.f, 1.f);
+                if (random < 0.3f) {
+                    animation.textures = { spider_1, spider_2, spider_3 };
+                }
+                else if (random < 0.6f) {
+                    animation.textures = { red_spider_1, red_spider_2, red_spider_3 };
+                }
+                else {
+                    animation.textures = { yellow_spider_1, yellow_spider_2, yellow_spider_3 };
+                }
             }
 
         }
         else if (species == Species::Deer) {
-            animation.textures = { deer_1, deer_2, deer_3, deer_4 };
-            w = 50.f;
-            h = 100.f;
+            float random = random_float(0.f, 1.f);
+            if (random < 0.3f) {
+              animation.textures = { deer_1, deer_2, deer_3, deer_4 };
+              animation.eating_texture = deer_eating;
+            }
+            else if (random < 0.6f) {
+                animation.textures = { blue_deer_1, blue_deer_2, blue_deer_3, blue_deer_4 };
+                animation.eating_texture = blue_deer_eating;
+            }
+            else {
+                animation.textures = { purple_deer_1, purple_deer_2, purple_deer_3, purple_deer_4 };
+                animation.eating_texture = purple_deer_eating;
+            }
+            w = 50.f * 1.4f;
+            h = 100.f * 1.4f;
             speed /= 2.f;
             health *= 1.5f;
             reproduce_chance = 0.2f;
         }
         else if (species == Species::Frog) {
-            animation.textures = { frog_1, frog_2, frog_3 };
-            w = 65.f;
-            h = 90.f;
+            float random = random_float(0.f, 1.f);
+            if (random < 0.3f) {
+                animation.textures = { frog_1, frog_2, frog_3, frog_4 };
+                animation.eating_texture = frog_eating;
+            }
+            else if (random < 0.6f) {
+                animation.textures = { green_frog_1, green_frog_2, green_frog_3,green_frog_4 };
+                animation.eating_texture = green_frog_eating;
+            }
+            else {
+                animation.textures = { sick_frog_1, sick_frog_2, sick_frog_3,sick_frog_4 };
+                animation.eating_texture = sick_frog_eating;
+            }
+            w = 64.f;
+            h = 100.f;
             speed *= 0.7f;
             reproduce_chance = 0.30f;
+            animation.framerate = 10.f;
         }
         else if (species == Species::Bird) {
             if (random_float(0.f, 1.f) > 0.5f) {
-                animation.textures = { bird_1, bird_1, bird_1 };
+                animation.textures = { bird_blue_1, bird_blue_2, bird_blue_3 };
             }
             else {
-                animation.textures = { bird_2, bird_2, bird_2 };
+                animation.textures = { bird_orange_1, bird_orange_2, bird_orange_3 };
             }
-            w = 50.f;
-            h = 100.f;
+            w = 83.f;
+            h = 108.f;
             speed *= 4.f;
+            animation.framerate = 30.f;
         }
     }
 
@@ -338,7 +412,7 @@ struct Food {
 struct Tree {
     static constexpr float TREE_MARGIN = 150.f;
     static constexpr float TREE_SIZE = 250.f;
-    static constexpr int HEALTH_MORE_THAN_FRUIT = 3;
+    static constexpr int HEALTH_MORE_THAN_FRUIT = 6;
     Animation animation{};
     b2BodyId body_id;
     float scale;
@@ -352,7 +426,7 @@ struct Tree {
     int health;
 
     inline void reset_grow_timer(size_t number_of_trees) {
-        grow_timer = random_float(30.f, 80.f);
+        grow_timer = random_float(25.f, 60.f);
     }
 
     inline void add_food() {
@@ -366,15 +440,15 @@ struct Tree {
     }
 
     inline void init(float x, float y, bool has_fruit) {
-        scale = random_float(0.8f, 1.2f);
+        scale = random_float(0.4f, 1.2f);
         body_id = create_static_physics_entity(x, y, random_float(0.f, 360.f), (TREE_SIZE * scale) / 2.f);
         animation.textures = { tree_1, tree_2, tree_3 };
-        animation.framerate = random_float(4.f, 8.f);
+        animation.framerate = random_float(4.f, 8.f) / 4.f;
         reset_grow_timer(0);
         death_timer = random_float(60.f, 140.f);
-        r = random_float(0.9f, 1.f);
+        r = random_float(0.4f, 1.f);
         g = random_float(0.9f, 1.f);
-        b = random_float(0.9f, 1.f);
+        b = random_float(0.6f, 1.f);
         
         if (has_fruit) {
             int fruit = random_integer(4, 8);
@@ -399,10 +473,13 @@ struct Tree {
 std::vector<Tree> trees = {};
 std::vector<Ant> ants = {};
 
-b2Vec2 get_closest_tree_position(b2Vec2 position) {
+b2Vec2 get_closest_tree_position(b2Vec2 position, const Tree* ignore) {
     float smallest_distance = 500000.f;
     b2Vec2 closest_tree = b2Vec2_zero;
     for (Tree& tree : trees) {
+        if (&tree == ignore) {
+            continue;
+        }
         b2Vec2 tree_position = b2Body_GetPosition(tree.body_id);
         float distance = b2Distance(tree_position, position);
         if (distance < smallest_distance) {
@@ -452,25 +529,32 @@ void calibrate() {
     cv::Point2f bottom_right = { -1.f, -1.f };
     bool found[4] = {false, false, false, false};
 
-    video >> frame;
+    for (int i = 0; i < 16; i++) {
+        video >> frame;
+        char c = (char)cv::waitKey(16);
+    }
 
     std::vector<int> markerIds;
     std::vector<std::vector<cv::Point2f>> markerCorners, rejectedCandidates;
     detector.detectMarkers(frame, markerCorners, markerIds, rejectedCandidates);
     for (int i = 0; i < markerIds.size(); i++) {
-        if (markerIds[i] == 1) {
+        if (markerIds[i] == 40) {
             top_left = markerCorners[i][0];
+            std::cout << "Found top left" << "\n";
             found[0] = true;
         }
-        else if (markerIds[i] == 2) {
+        else if (markerIds[i] == 41) {
             top_right = markerCorners[i][1];
+            std::cout << "Found top right" << "\n";
             found[1] = true;
         }
-        else if (markerIds[i] == 3) {
+        else if (markerIds[i] == 42) {
+            std::cout << "Found bottom_left" << "\n";
             bottom_left = markerCorners[i][3];
             found[2] = true;
         }
-        else if (markerIds[i] == 4) {
+        else if (markerIds[i] == 43) {
+            std::cout << "Found bottom right" << "\n";
             bottom_right = markerCorners[i][2];
             found[3] = true;
         }
@@ -487,6 +571,7 @@ void calibrate() {
     cv::Point2f corners[4] = { top_left, top_right, bottom_left, bottom_right };
     cv::Point2f unit_square[4] = { { 0.f,0.f },{1.f, 0.f},{0.f, 1.f},{1.f, 1.f} };
     perspective_matrix = cv::getPerspectiveTransform(corners, unit_square);
+    std::cout << "Done calibrating." << "\n";
 }
 
 enum class AttractorType {
@@ -566,8 +651,8 @@ void spawn_bird(b2Vec2 position, b2Vec2 new_velocity) {
 
 int main() {
     //test();
-
-    //for (int i = 0; i < 36; i++) {
+    
+    //for (int i = 40; i < 44; i++) {
     //    cv::Mat markerImage;
     //    cv::aruco::Dictionary dictionary = cv::aruco::getPredefinedDictionary(cv::aruco::DICT_4X4_50);
     //    cv::aruco::generateImageMarker(dictionary, i, 400, markerImage, 1);
@@ -588,7 +673,9 @@ int main() {
     //detectorParams.minOtsuStdDev = 1.f;
     detector = cv::aruco::ArucoDetector(dictionary, detectorParams);
     start_window();
-    calibrate();
+    while (!apply_perspective) {
+        calibrate();
+    }
     start_render();
     end_render();
     SDL_Delay(2000.f);
@@ -598,7 +685,36 @@ int main() {
     SDL_CreateThread(computer_vision_thread, "TestThread", (void*)NULL);
 
     for (Monument& monument : monuments) {
-        monument.animation.textures = { circle_1, circle_2, circle_3 };
+        monument.animation.framerate = 6.f;
+        if (monument.type == MonumentType::SPAWNER || monument.type == MonumentType::SWARM || monument.type == MonumentType::TSTS) {
+            for (int i = 0; i < 10; i++) {
+                monument.animation.textures.emplace_back(ripples_1[i]);
+            }
+        }
+        else if (monument.type == MonumentType::ATTRACTOR || monument.type == MonumentType::KILL_SPECIES) {
+            monument.animation.type = AnimationType::BACKWARD;
+            for (int i = 0; i < ripples_2.size(); i++) {
+                monument.animation.textures.emplace_back(ripples_2[i]);
+            }
+        }
+        else if (monument.type == MonumentType::REPELLOR) {
+            monument.animation.type = AnimationType::FORWARD;
+            for (int i = 0; i < ripples_2.size(); i++) {
+                monument.animation.textures.emplace_back(ripples_2[i]);
+            }
+        }
+        else if (monument.type == MonumentType::GROWTH || monument.type == MonumentType::SPEEDUP) {
+            monument.animation.type = AnimationType::HIT_AND_RUN;
+            for (int i = 0; i < ripples_3.size(); i++) {
+                monument.animation.textures.emplace_back(ripples_3[i]);
+            }
+        }
+        else {
+            for (int i = 0; i < ripples_1.size(); i++) {
+                monument.animation.textures.emplace_back(ripples_1[i]);
+            }
+        }
+
         monument.frames_last_seen = 300;
     }
     
@@ -611,6 +727,11 @@ int main() {
     for (int i = 0; i < 4; i++) {
         Ant ant{};
         ant.init(random_float(0.f, 1920.f), random_float(0.f, 1080.f), Species::Deer);
+        ants.emplace_back(ant);
+    }
+    for (int i = 0; i < 2; i++) {
+        Ant ant{};
+        ant.init(random_float(0.f, 1920.f), random_float(0.f, 1080.f), Species::Frog);
         ants.emplace_back(ant);
     }
 
@@ -632,7 +753,7 @@ int main() {
         double deltatime = (new_time - time) / 1000.f;
         time = new_time;
 
-        deltatime *= 4.f;
+        deltatime *= 3.f;
 
         start_render();
 
@@ -653,17 +774,17 @@ int main() {
                 if (monuments[i].frames_last_seen == 0) {
                     move_monument(i, monuments[i].position);
 
-                    /*static constexpr float MONUMENT_DESTROY_RADIUS = (MONUMENT_LENGTH / 2.f) - 5.f;
-                    for (Ant& ant : ants) {
-                        if (b2Distance(b2Body_GetPosition(ant.body_id), monuments[i].position) < MONUMENT_DESTROY_RADIUS) {
-                            ant.dead = true;
-                        }
-                    }
-                    for (Tree& tree : trees) {
-                        if (b2Distance(b2Body_GetPosition(tree.body_id), monuments[i].position) < MONUMENT_DESTROY_RADIUS) {
-                            tree.dead = true;
-                        }
-                    }*/
+                    //static constexpr float MONUMENT_DESTROY_RADIUS = (MONUMENT_LENGTH / 2.f) - 5.f;
+                    //for (Ant& ant : ants) {
+                    //    if (b2Distance(b2Body_GetPosition(ant.body_id), monuments[i].position) < MONUMENT_DESTROY_RADIUS) {
+                    //        ant.dead = true;
+                    //    }
+                    //}
+                    //for (Tree& tree : trees) {
+                    //    if (b2Distance(b2Body_GetPosition(tree.body_id), monuments[i].position) - Tree::TREE_SIZE/2.f < MONUMENT_LENGTH/2.f) {
+                    //        tree.dead = true;
+                    //    }
+                    //}
                 }
             }
         }
@@ -674,7 +795,7 @@ int main() {
         static float tree_extinction_timer = 0.f;
 
         constexpr int too_many_spiders = 50;
-        constexpr int min_spiders = 10;
+        constexpr int min_spiders = 5;
         constexpr int min_deer = 4;
         constexpr int min_frogs = 3;
         constexpr int min_trees = 4;
@@ -767,7 +888,7 @@ int main() {
                     ant.intended_direction = b2Normalize(b2RotateVector(b2MakeRot(random_float(-degtorad(30), degtorad(30))), b2Body_GetLinearVelocity(ant.body_id)));
                 }
                 if (ant.health < 20.f && trees.size() > 0) {
-                    ant.intended_direction = b2Normalize(get_closest_tree_position(position) - position) * 2.f;
+                    ant.intended_direction = b2Normalize(get_closest_tree_position(position, nullptr) - position) * 2.f;
                 }
                 else if (ant.cooldown_timer > 40.f && ant.health > 60.f && 
                         ((ant.species == Species::Spider && number_of_spiders > 1) || (ant.species == Species::Deer && number_of_deer > 1)) ||
@@ -815,16 +936,23 @@ int main() {
                 b2Body_SetLinearVelocity(ant.body_id, ant.velocity * ant.speed * animation_coeff * local_speedup);
             }
 
-            if (ant.species == Species::Bird && bird_tree_timer < 0.f) {
-                bird_tree_timer = random_float(20.f, 40.f);
-                Tree tree{};
-                tree.init(position.x, position.y, false);
-                trees.emplace_back(tree);
+            if (ant.species == Species::Bird) {
+                ant.animation.framerate = random_float(10.f, 20.f);
+                if (bird_tree_timer < 0.f) {
+                    bird_tree_timer = random_float(10.f, 20.f);
+                    Tree tree{};
+                    tree.init(position.x, position.y, false);
+                    trees.emplace_back(tree);
+                }
             }
 
+            constexpr float time_to_grow_up = 40.f;
+            constexpr float starting_size = 0.4f;
+            float alive_time = ant.start_lifespan - ant.lifespan;
+            float baby_scale = alive_time > time_to_grow_up ? 1.f : starting_size + (alive_time / time_to_grow_up) * (1.f - starting_size);
             if (ant.species != Species::Bird) {
                 SDL_SetTextureColorMod(ant.animation.get_texture(), ant.r * 255, ant.g * 255, ant.b * 255);
-                render_entity(position.x, position.y, std::atan2(ant.velocity.y, ant.velocity.x), ant.w * ant.scale, ant.h * ant.scale, ant.animation.get_texture());
+                render_entity(position.x, position.y, std::atan2(ant.velocity.y, ant.velocity.x), ant.w * ant.scale * baby_scale, ant.h * ant.scale * baby_scale, ant.animation.get_texture());
             }
             //DrawLine(position.x, position.y, position.x + ant.velocity.x * 50, position.y + ant.velocity.y * 50);
         }
@@ -868,12 +996,14 @@ int main() {
                     Ant* frog = hit_ants[0]->species == Species::Frog ? hit_ants[0] : hit_ants[1];
                     spider->dead = true;
                     frog->heal(random_float(40.f, 50.f));
+                    frog->animation.eating_timer = 0.25f;
                 }
             }
             if (hit_trees.size() == 1 && hit_ants.size() == 1 && hit_ants[0]->species != Species::Frog) {
                 if (hit_trees[0]->food.size() > 0) {
                     hit_trees[0]->food.erase(hit_trees[0]->food.end() - 1, hit_trees[0]->food.end());
                     hit_ants[0]->heal(random_float(30.f, 50.f));
+                    hit_ants[0]->animation.eating_timer = 0.25f;
                 }
                 hit_trees[0]->health--;
                 if (hit_trees[0]->health <= 0) {
@@ -909,6 +1039,7 @@ int main() {
             if (position.x > get_screen_width() - Tree::TREE_MARGIN || position.x < 0 + Tree::TREE_MARGIN || position.y < 0 + Tree::TREE_MARGIN || position.y > get_screen_height() - Tree::TREE_MARGIN) trees[i].dead = true;
             SDL_SetTextureColorMod(trees[i].animation.get_texture(), trees[i].r * 255, trees[i].g * 255, trees[i].b * 255);
             const float tree_size = Tree::TREE_SIZE * trees[i].scale;
+            if (trees[i].dead) continue;
             render_entity(position.x, position.y, b2Rot_GetAngle(b2Body_GetRotation(trees[i].body_id)), tree_size, tree_size, trees[i].animation.get_texture());
 
             trees[i].grow_timer -= local_deltatime;
@@ -917,9 +1048,20 @@ int main() {
                     trees[random_integer(0, trees.size() - 2)].dead = true;
                 }
                 trees[i].reset_grow_timer(trees.size());
-                trees.emplace_back();
-                b2Vec2 random_position = position + random_direction() * (tree_size / 3.f);
-                trees[trees.size() - 1].init(random_position.x, random_position.y, true);
+                b2Vec2 farthest_random_position;
+                float farthest_tree_distance = 0.f;
+                for (int j = 0; j < 10; j++) {
+                    b2Vec2 new_position = position + random_direction() * (tree_size / 3.f);
+                    float distance = b2Length(get_closest_tree_position(new_position, &trees[i]) - new_position);
+                    if (distance > farthest_tree_distance) {
+                        farthest_tree_distance = distance;
+                        farthest_random_position = new_position;
+                    }
+                }
+                if (farthest_tree_distance > Tree::TREE_SIZE / 2.f) {
+                    trees.emplace_back();
+                    trees[trees.size() - 1].init(farthest_random_position.x, farthest_random_position.y, true);
+                }
             }
 
             trees[i].death_timer -= local_deltatime;
@@ -941,7 +1083,7 @@ int main() {
             }
         }
 
-        static constexpr size_t FRAMES_UNTIL_DISABLE = 5;
+        static constexpr size_t FRAMES_UNTIL_DISABLE = 10;
         if (should_refresh_monuments) {
             for (int i = 0; i < NUMBER_OF_MONUMENTS; i++) {
                 if (monuments[i].frames_last_seen > FRAMES_UNTIL_DISABLE) {
@@ -959,9 +1101,14 @@ int main() {
         speedups.clear();
         for (int i = 0; i < NUMBER_OF_MONUMENTS; i++) {
             if (is_monument_enabled(i)) {
+                for (Tree& tree : trees) {
+                    if (b2Distance(b2Body_GetPosition(tree.body_id), monuments[i].position) - Tree::TREE_SIZE / 2.f < MONUMENT_LENGTH / 2.f) {
+                        tree.dead = true;
+                    }
+                }
                 float local_deltatime = deltatime * get_local_speedup(monuments[i].position, false);
                 monuments[i].animation.update(local_deltatime);
-                render_entity(monuments[i].position.x, monuments[i].position.y, monuments[i].angle, MONUMENT_LENGTH, MONUMENT_LENGTH, monuments[i].animation.get_texture());
+                render_entity(monuments[i].position.x, monuments[i].position.y, monuments[i].angle, 1000, 1000, monuments[i].animation.get_texture());
 
                 if (monuments[i].type == MonumentType::ATTRACTOR) {
                     attractors.emplace_back(Attractor{ AttractorType::ATTRACT, monuments[i].position, 500.f * monuments[i].value, monuments[i].species});
@@ -1029,7 +1176,8 @@ int main() {
 
         for (int i = 0; i < NUMBER_OF_MONUMENTS; i++) {
             if (is_monument_enabled(i)) {
-                draw_rect(monuments[i].position.x, monuments[i].position.y, MONUMENT_LENGTH, MONUMENT_LENGTH);
+                //draw_rect(monuments[i].position.x, monuments[i].position.y, MONUMENT_LENGTH, MONUMENT_LENGTH);
+                render_entity(monuments[i].position.x, monuments[i].position.y, monuments[i].angle, MONUMENT_LENGTH, MONUMENT_LENGTH, square);
             }
         }
 

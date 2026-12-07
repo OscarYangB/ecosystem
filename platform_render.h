@@ -1,6 +1,7 @@
 #pragma once
 
 #include <SDL3/SDL.h>
+#include <array>
 
 constexpr size_t WIDTH = 1920;
 constexpr size_t HEIGHT = 1080;
@@ -19,17 +20,57 @@ extern SDL_Texture* code_4;
 extern SDL_Texture* spider_1;
 extern SDL_Texture* spider_2;
 extern SDL_Texture* spider_3;
+extern SDL_Texture* red_spider_1;
+extern SDL_Texture* red_spider_2;
+extern SDL_Texture* red_spider_3;
+extern SDL_Texture* yellow_spider_1;
+extern SDL_Texture* yellow_spider_2;
+extern SDL_Texture* yellow_spider_3;
 extern SDL_Texture* frog_1;
 extern SDL_Texture* frog_2;
 extern SDL_Texture* frog_3;
+extern SDL_Texture* frog_4;
+extern SDL_Texture* frog_eating;
+extern SDL_Texture* green_frog_1;
+extern SDL_Texture* green_frog_2;
+extern SDL_Texture* green_frog_3;
+extern SDL_Texture* green_frog_4;
+extern SDL_Texture* green_frog_eating;
+extern SDL_Texture* sick_frog_1;
+extern SDL_Texture* sick_frog_2;
+extern SDL_Texture* sick_frog_3;
+extern SDL_Texture* sick_frog_4;
+extern SDL_Texture* sick_frog_eating;
 extern SDL_Texture* deer_1;
 extern SDL_Texture* deer_2;
 extern SDL_Texture* deer_3;
 extern SDL_Texture* deer_4;
+extern SDL_Texture* deer_eating;
+extern SDL_Texture* blue_deer_1;
+extern SDL_Texture* blue_deer_2;
+extern SDL_Texture* blue_deer_3;
+extern SDL_Texture* blue_deer_4;
+extern SDL_Texture* blue_deer_eating;
+extern SDL_Texture* purple_deer_1;
+extern SDL_Texture* purple_deer_2;
+extern SDL_Texture* purple_deer_3;
+extern SDL_Texture* purple_deer_4;
+extern SDL_Texture* purple_deer_eating;
 extern SDL_Texture* fruit[11];
-extern SDL_Texture* bird_1;
-extern SDL_Texture* bird_2;
-extern SDL_Texture* tsts;
+extern SDL_Texture* bird_blue_1;
+extern SDL_Texture* bird_blue_2;
+extern SDL_Texture* bird_blue_3;
+extern SDL_Texture* bird_orange_1;
+extern SDL_Texture* bird_orange_2;
+extern SDL_Texture* bird_orange_3;
+extern SDL_Texture* tsts_1;
+extern SDL_Texture* tsts_2;
+extern SDL_Texture* tsts_3;
+extern SDL_Texture* tsts_4;
+extern std::array<SDL_Texture*, 20> ripples_1;
+extern std::array<SDL_Texture*, 19> ripples_2;
+extern std::array<SDL_Texture*, 24> ripples_3;
+extern SDL_Texture* square;
 
 void draw_rect(int x, int y, int w, int h);
 void start_render();
